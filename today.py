@@ -12,12 +12,20 @@ USER_NAME = os.environ['USER_NAME']  # 'AllejandroSousa'
 QUERY_COUNT = {'user_getter': 0, 'follower_getter': 0, 'graph_repos_stars': 0, 'recursive_loc': 0, 'loc_query': 0}
 
 
+def graphql_payload(func_name, request):
+    payload = request.json()
+    if payload.get('errors'):
+        raise RuntimeError(func_name, ' has failed with GraphQL errors', payload['errors'], QUERY_COUNT)
+    return payload
+
+
 def simple_request(func_name, query, variables):
     """
     Returns a request, or raises an Exception if the response does not succeed.
     """
     request = requests.post('https://api.github.com/graphql', json={'query': query, 'variables': variables}, headers=HEADERS)
     if request.status_code == 200:
+        graphql_payload(func_name, request)
         return request
     raise Exception(func_name, ' has failed with a', request.status_code, request.text, QUERY_COUNT)
 
@@ -98,8 +106,9 @@ def recursive_loc(owner, repo_name, data, cache_comment, addition_total=0, delet
     variables = {'repo_name': repo_name, 'owner': owner, 'cursor': cursor}
     request = requests.post('https://api.github.com/graphql', json={'query': query, 'variables': variables}, headers=HEADERS)  # I cannot use simple_request(), because I want to save the file before raising Exception
     if request.status_code == 200:
-        if request.json()['data']['repository']['defaultBranchRef'] is not None:  # Only count commits if repo isn't empty
-            return loc_counter_one_repo(owner, repo_name, data, cache_comment, request.json()['data']['repository']['defaultBranchRef']['target']['history'], addition_total, deletion_total, my_commits)
+        branch = graphql_payload(recursive_loc.__name__, request)['data']['repository']['defaultBranchRef']
+        if branch is not None:  # Only count commits if repo isn't empty
+            return loc_counter_one_repo(owner, repo_name, data, cache_comment, branch['target']['history'], addition_total, deletion_total, my_commits)
         else:
             return 0
     force_close_file(data, cache_comment)  # saves what is currently in the file before this program crashes
@@ -179,19 +188,15 @@ def cache_builder(edges, comment_size, force_cache, loc_add=0, loc_del=0):
     try:
         with open(filename, 'r') as f:
             data = f.readlines()
-    except FileNotFoundError:  # If the cache file doesn't exist, create it
-        data = []
-        if comment_size > 0:
-            for _ in range(comment_size):
-                data.append('This line is a comment block. Write whatever you want here.\n')
-        with open(filename, 'w') as f:
-            f.writelines(data)
+    except FileNotFoundError:
+        data = ['This line is a comment block. Write whatever you want here.\n'] * comment_size
 
     if len(data) - comment_size != len(edges) or force_cache:  # If the number of repos has changed, or force_cache is True
         cached = False
-        flush_cache(edges, filename, comment_size)
-        with open(filename, 'r') as f:
-            data = f.readlines()
+        data = data[:comment_size] + [
+            hashlib.sha256(node['node']['nameWithOwner'].encode('utf-8')).hexdigest() + ' 0 0 0 0\n'
+            for node in edges
+        ]
 
     cache_comment = data[:comment_size]  # save the comment block
     data = data[comment_size:]  # remove those lines
@@ -214,21 +219,6 @@ def cache_builder(edges, comment_size, force_cache, loc_add=0, loc_del=0):
         loc_add += int(loc[3])
         loc_del += int(loc[4])
     return [loc_add, loc_del, loc_add - loc_del, cached]
-
-
-def flush_cache(edges, filename, comment_size):
-    """
-    Wipes the cache file
-    This is called when the number of repositories changes or when the file is first created
-    """
-    with open(filename, 'r') as f:
-        data = []
-        if comment_size > 0:
-            data = f.readlines()[:comment_size]  # only save the comment
-    with open(filename, 'w') as f:
-        f.writelines(data)
-        for node in edges:
-            f.write(hashlib.sha256(node['node']['nameWithOwner'].encode('utf-8')).hexdigest() + ' 0 0 0 0\n')
 
 
 def force_close_file(data, cache_comment):
