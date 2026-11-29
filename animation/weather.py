@@ -1,7 +1,7 @@
 """Rain streaks and a faint lightning flash.
 
-Each rain layer is a set of streaks drawn twice, one screen-height apart, and
-translated down by exactly that height per cycle, so the fall loops seamlessly.
+Each rain layer repeats every screen height, including tails that cross the
+top edge, and translates down by exactly that height per cycle.
 """
 
 from __future__ import annotations
@@ -29,13 +29,15 @@ FRONT_RAIN = RainLayer("rain-front", 22, 40, (4, 7), 0.38, 0.55)
 
 
 def render_rain(layer: RainLayer, width: int, height: int) -> str:
-    """Group of vertical streaks covering two screen heights, animated by CSS."""
+    """Group of repeating vertical streaks, animated by CSS."""
     rng = random.Random(layer.seed)
     streaks = []
     for _ in range(layer.drops):
         x, y = rng.randint(0, width - 1), rng.randint(0, height - 1)
         length = rng.randint(*layer.length)
         streaks.append(f"M{x} {y}h1v{length}h-1zM{x} {y + height}h1v{length}h-1z")
+        if y + length > height:
+            streaks.append(f"M{x} {y - height}h1v{length}h-1z")
     return (
         f'<g class="a {layer.name}" opacity="{layer.opacity}">'
         f'<path fill="{theme.RAIN}" d="{"".join(streaks)}"/></g>'
