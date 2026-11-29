@@ -30,14 +30,20 @@ def render_unique_frames() -> Tuple[List[List[bytes]], List[int]]:
     city = avenue()
     unique: List[List[bytes]] = []
     seen: Dict[Tuple[bytes, ...], int] = {}
+    rendered = {}
     order = []
     for t, state, camera in zip(times, states, cameras):
-        rows = render_frame(camera, city, state.view(), choreography.scroll_at(t)).to_rows()
-        key = tuple(rows)
-        if key not in seen:
-            seen[key] = len(unique)
-            unique.append(rows)
-        order.append(seen[key])
+        hero = state.view()
+        scroll = choreography.scroll_at(t)
+        render_key = (camera, frozenset(hero.pose.items()), hero.placement, hero.web_anchor, hero.web_hand, scroll)
+        if render_key not in rendered:
+            rows = render_frame(camera, city, hero, scroll).to_rows()
+            pixel_key = tuple(rows)
+            if pixel_key not in seen:
+                seen[pixel_key] = len(unique)
+                unique.append(rows)
+            rendered[render_key] = seen[pixel_key]
+        order.append(rendered[render_key])
     return unique, order
 
 
