@@ -77,7 +77,7 @@ class StatsUpdateTest(unittest.TestCase):
             if "history(first:" in query:
                 body = history_response
             elif "repositories(first: 60" in query:
-                branch = None if empty_repo else {"target": {"history": {"totalCount": 2}}}
+                branch = None if empty_repo else {"target": {"oid": "a" * 40, "history": {"totalCount": 2}}}
                 edges = [{"node": {"nameWithOwner": REPO, "defaultBranchRef": branch}}]
                 if rebuild_cache:
                     edges.append({"node": {"nameWithOwner": "test-owner/another-repo", "defaultBranchRef": None}})

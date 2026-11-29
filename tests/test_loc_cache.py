@@ -71,3 +71,28 @@ class LocCacheTest(unittest.TestCase):
         self.assertEqual(self.stats(), (106, 2), "net LOC and authored commits after history rewrite")
         self.assertEqual(self.stats(), (106, 2))
         self.assertEqual(self.history_requests, [name, name])
+
+    def test_reuses_unchanged_repository_when_listing_order_changes(self):
+        kept = "test-user/kept"
+        old = "test-user/old"
+        new = "test-user/new"
+        kept_history = self.history("a" * 40, 6)
+        self.repositories = {kept: kept_history, old: self.history("b" * 40, 10)}
+        self.assertEqual(self.stats(), (16, 2))
+
+        self.repositories = {new: self.history("c" * 40, 100), kept: kept_history}
+        self.assertEqual(self.stats(), (106, 2))
+        self.assertEqual(self.history_requests, [kept, old, new])
+
+    def test_refreshes_legacy_cache_rows_without_a_history_oid(self):
+        name = "test-user/repo"
+        self.repositories = {name: self.history("a" * 40, 6, 10)}
+        self.assertEqual(self.stats(), (16, 2))
+        cache_path, = Path("cache").glob("*.txt")
+        _, row = cache_path.read_text().splitlines()
+        cache_path.write_text("Keep this comment\n" + " ".join(row.split()[:5]) + "\n")
+
+        self.repositories = {name: self.history("b" * 40, 6, 100)}
+        self.assertEqual(self.stats(), (106, 2))
+        self.assertEqual(cache_path.read_text().splitlines()[0], "Keep this comment")
+        self.assertEqual(self.history_requests, [name, name])
