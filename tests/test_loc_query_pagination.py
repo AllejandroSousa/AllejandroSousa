@@ -21,7 +21,7 @@ class LocQueryPaginationTest(unittest.TestCase):
         repositories = [
             {"node": {
                 "nameWithOwner": f"mock/repo-{index}",
-                "defaultBranchRef": {"target": {"history": {"totalCount": 1}}},
+                "defaultBranchRef": {"target": {"oid": f"{index:040x}", "history": {"totalCount": 1}}},
             }}
             for index in range(61)
         ]
