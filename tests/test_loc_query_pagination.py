@@ -36,7 +36,7 @@ class LocQueryPaginationTest(unittest.TestCase):
             "pageInfo": {"hasNextPage": False},
         }
 
-        def post_graphql(url, *, json, headers):
+        def post_graphql(url, *, json, headers, timeout):
             variables = json["variables"]
             if "repo_name" in variables:
                 data = {"repository": {"defaultBranchRef": {"target": {"history": history}}}}
