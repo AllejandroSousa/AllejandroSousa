@@ -1,3 +1,4 @@
+import hashlib
 import os
 import tempfile
 import unittest
@@ -67,10 +68,14 @@ class LocCacheTest(unittest.TestCase):
         self.repositories = {name: self.history("a" * 40, 6, 10)}
         self.assertEqual(self.stats(), (16, 2))
 
-        self.repositories = {name: self.history("b" * 40, 6, 100)}
+        oid = "b" * 40
+        self.repositories = {name: self.history(oid, 6, 100)}
         self.assertEqual(self.stats(), (106, 2), "net LOC and authored commits after history rewrite")
         self.assertEqual(self.stats(), (106, 2))
         self.assertEqual(self.history_requests, [name, name])
+        cache_path, = Path("cache").glob("*.txt")
+        _, row = cache_path.read_text().splitlines()
+        self.assertEqual(row.split()[-1], hashlib.sha256(oid.encode("utf-8")).hexdigest())
 
     def test_reuses_unchanged_repository_when_listing_order_changes(self):
         kept = "test-user/kept"

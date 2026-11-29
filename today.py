@@ -212,15 +212,15 @@ def cache_builder(edges, comment_size, force_cache, loc_add=0, loc_del=0):
         if branch is not None:
             target = branch['target']
             commit_count = target['history']['totalCount']
-            oid = target['oid']
-            _, previous_count, _, _, _, *previous_oid = data[index].split()
-            if int(previous_count) == commit_count and previous_oid == [oid]:
+            oid_hash = hashlib.sha256(target['oid'].encode('utf-8')).hexdigest()
+            _, previous_count, _, _, _, *previous_oid_hash = data[index].split()
+            if int(previous_count) == commit_count and previous_oid_hash == [oid_hash]:
                 continue
             owner, repo_name = name.split('/')
             loc = recursive_loc(owner, repo_name, data, cache_comment)
             if loc:
                 additions, deletions, commits = loc
-                data[index] = f'{repo_hash} {commit_count} {commits} {additions} {deletions} {oid}\n'
+                data[index] = f'{repo_hash} {commit_count} {commits} {additions} {deletions} {oid_hash}\n'
                 continue
         data[index] = empty_rows[index]
     with open(filename, 'w') as f:
