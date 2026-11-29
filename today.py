@@ -26,7 +26,6 @@ def graph_repos_stars(count_type, owner_affiliation, cursor=None):
     """
     Uses GitHub's GraphQL v4 API to return my total repository or star count.
     """
-    query_count('graph_repos_stars')
     query = '''
     query ($owner_affiliation: [RepositoryAffiliation], $login: String!, $cursor: String) {
         user(login: $login) {
@@ -49,13 +48,21 @@ def graph_repos_stars(count_type, owner_affiliation, cursor=None):
             }
         }
     }'''
-    variables = {'owner_affiliation': owner_affiliation, 'login': USER_NAME, 'cursor': cursor}
-    request = simple_request(graph_repos_stars.__name__, query, variables)
-    if request.status_code == 200:
+    total_stars = 0
+    while True:
+        query_count('graph_repos_stars')
+        variables = {'owner_affiliation': owner_affiliation, 'login': USER_NAME, 'cursor': cursor}
+        request = simple_request(graph_repos_stars.__name__, query, variables)
+        if count_type not in ('repos', 'stars'):
+            return
+        repositories = request.json()['data']['user']['repositories']
         if count_type == 'repos':
-            return request.json()['data']['user']['repositories']['totalCount']
-        elif count_type == 'stars':
-            return stars_counter(request.json()['data']['user']['repositories']['edges'])
+            return repositories['totalCount']
+        total_stars += stars_counter(repositories['edges'])
+        page_info = repositories['pageInfo']
+        if not page_info['hasNextPage']:
+            return total_stars
+        cursor = page_info['endCursor']
 
 
 def recursive_loc(owner, repo_name, data, cache_comment, addition_total=0, deletion_total=0, my_commits=0, cursor=None):
