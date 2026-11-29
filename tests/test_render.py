@@ -1,5 +1,6 @@
 import re
 import unittest
+from unittest.mock import call, patch
 
 from animation import choreography, theme, weather
 from animation.camera import Camera
@@ -9,7 +10,7 @@ from animation.hero3d import Placement, draw_hero3d
 from animation.hero_poses import CROUCH
 from animation.raster import Canvas, hex_to_rgb
 from animation.screens import BULB_FRAME, BULB_ON, CODE_PATTERN_ROWS, CODE_ROW, WallScreen, screen_pixel
-from animation.sheet import flip_keyframes
+from animation.sheet import flip_keyframes, render_unique_frames
 from animation.suit import NAVY, RED, back_spider
 from animation.world import PERIOD, avenue, visible_boxes
 
@@ -155,6 +156,33 @@ class WeatherTest(unittest.TestCase):
 
 
 class SheetTest(unittest.TestCase):
+    def test_draws_each_distinct_frame_input_once(self):
+        times = choreography.sample_times()
+        states = [choreography.hero_at(t) for t in times]
+        cameras = choreography.camera_track(times, states)
+        city = avenue()
+
+        def draw(camera, city, hero, scroll):
+            return Canvas(1, 1, (int(scroll > 0), 0, 0))
+
+        distinct_inputs = []
+        unique, order = [], []
+        for t, camera, state in zip(times, cameras, states):
+            inputs = camera, city, state.view(), choreography.scroll_at(t)
+            if inputs not in distinct_inputs:
+                distinct_inputs.append(inputs)
+            rows = draw(*inputs).to_rows()
+            if rows not in unique:
+                unique.append(rows)
+            order.append(unique.index(rows))
+
+        with patch("animation.sheet.render_frame", wraps=draw) as render:
+            self.assertEqual(render_unique_frames(), (unique, order))
+
+        self.assertEqual(render.call_count, len(distinct_inputs))
+        self.assertLess(render.call_count, len(times))
+        self.assertEqual(render.call_args_list, [call(*inputs) for inputs in distinct_inputs])
+
     def test_keyframes_only_where_the_frame_changes(self):
         css = flip_keyframes([0, 0, 1, 1], 1.0)
         self.assertEqual(css.count("translateY"), 3)

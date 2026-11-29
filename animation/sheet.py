@@ -10,16 +10,27 @@ idle perch) are stored once. With prefers-reduced-motion the first frame stays.
 from __future__ import annotations
 
 import base64
+from dataclasses import fields
 from typing import Dict, List, Tuple
 
 from animation import choreography, weather
-from animation.frame import FRAME_HEIGHT, FRAME_WIDTH, render_frame
+from animation.camera import Camera
+from animation.frame import FRAME_HEIGHT, FRAME_WIDTH, HeroView, render_frame
 from animation.png import encode_png
 from animation.world import avenue
 
 SCALE = 4
 ALT = ("Pixel-art Spider-Man perched on a rooftop leaps into a rainy Times Square-like avenue "
        "and web-swings past billboards of Ruby, Python, JavaScript, C++, Hugging Face and AppSec")
+
+
+def _render_key(camera: Camera, hero: HeroView, scroll: float) -> Tuple:
+    """Key on every hero field, freezing the pose dictionary so it is hashable."""
+    hero_fields = tuple(
+        frozenset(hero.pose.items()) if field.name == "pose" else getattr(hero, field.name)
+        for field in fields(hero)
+    )
+    return (camera, hero_fields, scroll)
 
 
 def render_unique_frames() -> Tuple[List[List[bytes]], List[int]]:
@@ -30,14 +41,20 @@ def render_unique_frames() -> Tuple[List[List[bytes]], List[int]]:
     city = avenue()
     unique: List[List[bytes]] = []
     seen: Dict[Tuple[bytes, ...], int] = {}
+    rendered: Dict[Tuple, int] = {}
     order = []
     for t, state, camera in zip(times, states, cameras):
-        rows = render_frame(camera, city, state.view(), choreography.scroll_at(t)).to_rows()
-        key = tuple(rows)
-        if key not in seen:
-            seen[key] = len(unique)
-            unique.append(rows)
-        order.append(seen[key])
+        hero = state.view()
+        scroll = choreography.scroll_at(t)
+        render_key = _render_key(camera, hero, scroll)
+        if render_key not in rendered:
+            rows = render_frame(camera, city, hero, scroll).to_rows()
+            pixel_key = tuple(rows)
+            if pixel_key not in seen:
+                seen[pixel_key] = len(unique)
+                unique.append(rows)
+            rendered[render_key] = seen[pixel_key]
+        order.append(rendered[render_key])
     return unique, order
 
 
