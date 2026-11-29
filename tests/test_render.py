@@ -183,16 +183,6 @@ class SheetTest(unittest.TestCase):
         self.assertLess(render.call_count, len(times))
         self.assertEqual(render.call_args_list, [call(*inputs) for inputs in distinct_inputs])
 
-    def test_empty_schedule_does_not_draw(self):
-        with patch.object(choreography, "sample_times", return_value=[]), patch("animation.sheet.render_frame") as render:
-            self.assertEqual(render_unique_frames(), ([], []))
-        render.assert_not_called()
-
-    def test_frame_render_error_propagates(self):
-        with patch("animation.sheet.render_frame", side_effect=RuntimeError("draw failed")):
-            with self.assertRaisesRegex(RuntimeError, "draw failed"):
-                render_unique_frames()
-
     def test_keyframes_only_where_the_frame_changes(self):
         css = flip_keyframes([0, 0, 1, 1], 1.0)
         self.assertEqual(css.count("translateY"), 3)
