@@ -1,6 +1,7 @@
+import re
 import unittest
 
-from animation import choreography, theme
+from animation import choreography, theme, weather
 from animation.camera import Camera
 from animation.fog import fogged
 from animation.frame import FRAME_HEIGHT, FRAME_WIDTH, render_frame
@@ -133,6 +134,24 @@ class ChoreographyTest(unittest.TestCase):
     def test_time_outside_loop_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "outside the loop"):
             choreography.hero_at(choreography.LOOP_SECONDS + 1)
+
+
+class WeatherTest(unittest.TestCase):
+    def test_rain_renders_identically_at_both_ends_of_its_loop(self):
+        for layer in (weather.BACK_RAIN, weather.FRONT_RAIN):
+            with self.subTest(layer=layer.name):
+                svg = weather.render_rain(layer, FRAME_WIDTH, FRAME_HEIGHT)
+                streaks = [tuple(map(int, match))
+                           for match in re.findall(r"M(\d+) (-?\d+)h1v(\d+)h-1z", svg)]
+
+                def visible_pixels(offset):
+                    return {(x, y) for x, top, length in streaks
+                            for y in range(top + offset, top + offset + length)
+                            if 0 <= y < FRAME_HEIGHT}
+
+                start = visible_pixels(-FRAME_HEIGHT)
+                self.assertTrue(start)
+                self.assertEqual(start, visible_pixels(0))
 
 
 class SheetTest(unittest.TestCase):
