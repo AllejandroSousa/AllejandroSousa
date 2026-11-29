@@ -35,7 +35,7 @@ class RepositoryStatsTests(unittest.TestCase):
             "page-one": self.repository_page(1, end_cursor="page-two", has_next_page=False),
         }
 
-        def post(url, *, json, headers):
+        def post(url, *, json, headers, timeout):
             return pages[json["variables"]["cursor"]]
 
         with patch("requests.post", side_effect=post) as request:
@@ -72,7 +72,7 @@ class RepositoryStatsTests(unittest.TestCase):
 
 class StatsUpdateTest(unittest.TestCase):
     def run_update(self, history_response, *, rebuild_cache=False, empty_repo=False, listing_error=False):
-        def post(url, *, json, headers):
+        def post(url, *, json, headers, timeout):
             query = json["query"]
             if "history(first:" in query:
                 body = history_response

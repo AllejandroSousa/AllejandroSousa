@@ -26,7 +26,7 @@ class LocCacheTest(unittest.TestCase):
         self.repositories = {}
         self.history_requests = []
 
-    def graphql(self, url, *, json, headers):
+    def graphql(self, url, *, json, headers, timeout):
         variables = json["variables"]
         if "repo_name" in variables:
             name = f"{variables['owner']}/{variables['repo_name']}"

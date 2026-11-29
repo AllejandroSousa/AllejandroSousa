@@ -10,6 +10,7 @@ import hashlib
 HEADERS = {'authorization': 'token ' + os.environ['ACCESS_TOKEN']}
 USER_NAME = os.environ['USER_NAME']  # 'AllejandroSousa'
 QUERY_COUNT = {'user_getter': 0, 'follower_getter': 0, 'graph_repos_stars': 0, 'recursive_loc': 0, 'loc_query': 0}
+REQUEST_TIMEOUT = (10, 30)  # seconds to connect, seconds to wait for a response
 
 
 def graphql_payload(func_name, request):
@@ -23,7 +24,7 @@ def simple_request(func_name, query, variables):
     """
     Returns a request, or raises an Exception if the response does not succeed.
     """
-    request = requests.post('https://api.github.com/graphql', json={'query': query, 'variables': variables}, headers=HEADERS)
+    request = requests.post('https://api.github.com/graphql', json={'query': query, 'variables': variables}, headers=HEADERS, timeout=REQUEST_TIMEOUT)
     if request.status_code == 200:
         graphql_payload(func_name, request)
         return request
@@ -111,7 +112,7 @@ def recursive_loc(owner, repo_name, data, cache_comment, addition_total=0, delet
         }
     }'''
     variables = {'repo_name': repo_name, 'owner': owner, 'cursor': cursor}
-    request = requests.post('https://api.github.com/graphql', json={'query': query, 'variables': variables}, headers=HEADERS)  # I cannot use simple_request(), because I want to save the file before raising Exception
+    request = requests.post('https://api.github.com/graphql', json={'query': query, 'variables': variables}, headers=HEADERS, timeout=REQUEST_TIMEOUT)  # I cannot use simple_request(), because I want to save the file before raising Exception
     if request.status_code == 200:
         branch = graphql_payload(recursive_loc.__name__, request)['data']['repository']['defaultBranchRef']
         if branch is not None:  # Only count commits if repo isn't empty
